@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(c:/Ml_project/OnlineShopperProject/venv/Scripts/python.exe c:/Ml_project/OnlineShopperProject/notebooks/10_h1_resamplers_xgb.py)",
+      "Bash(c:/Ml_project/OnlineShopperProject/venv/Scripts/python.exe c:/Ml_project/OnlineShopperProject/notebooks/11_h2_boosting_grid.py)"
+    ]
+  }
+}

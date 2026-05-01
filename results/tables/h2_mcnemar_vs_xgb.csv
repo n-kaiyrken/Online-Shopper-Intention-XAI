@@ -1,0 +1,17 @@
+resampler,opponent,vs_baseline,both_correct,both_wrong,xgb_only_right,opp_only_right,mcnemar_stat,p_value,sig_alpha_0.05,opp_better
+none,LGBM,XGB,10919,1088,183,140,140.0,0.0193,True,False
+none,CAT,XGB,10907,1042,195,186,186.0,0.682,False,False
+smote,LGBM,XGB,10884,1101,169,176,169.0,0.7467,False,True
+smote,CAT,XGB,10879,1056,174,221,174.0,0.0205,True,True
+adasyn,LGBM,XGB,10878,1079,181,192,181.0,0.6047,False,True
+adasyn,CAT,XGB,10890,1058,169,213,169.0,0.0277,True,True
+bsmote1,LGBM,XGB,10871,1098,180,181,180.0,1.0,False,True
+bsmote1,CAT,XGB,10862,1044,189,235,189.0,0.0287,True,True
+bsmote2,LGBM,XGB,10878,1076,188,188,188.0,1.0,False,False
+bsmote2,CAT,XGB,10877,1050,189,214,189.0,0.2318,False,True
+svmsmote,LGBM,XGB,10876,1093,185,176,176.0,0.6738,False,False
+svmsmote,CAT,XGB,10897,1085,164,184,164.0,0.3084,False,True
+smote_enn,LGBM,XGB,10604,1442,156,128,128.0,0.109,False,False
+smote_enn,CAT,XGB,10589,1415,171,155,155.0,0.4061,False,False
+smote_tomek,LGBM,XGB,10883,1095,171,181,171.0,0.6315,False,True
+smote_tomek,CAT,XGB,10890,1047,164,229,164.0,0.0012,True,True

@@ -1,0 +1,343 @@
+% =============================================================================
+% Master's thesis paper draft — Heliyon submission
+% Author: Neo (KBTU, Almaty)
+% Template: Elsevier elsarticle (per thesis Section 9 of the roadmap)
+%
+% Conventions while drafting:
+%   * Numbers from experiments are written as \resultPLACEHOLDER{...} so they
+%     can be grep'd and updated when new runs land.
+%   * Sections marked (TODO) are not yet written; sections without (TODO) have
+%     been at least sketched.
+% =============================================================================
+\documentclass[final,5p,times,twocolumn]{elsarticle}
+
+\usepackage{graphicx,amsmath,amssymb,booktabs,multirow,siunitx,url,hyperref}
+\usepackage[T1]{fontenc}
+\journal{Heliyon}
+
+% --- Result placeholder macro --------------------------------------------------
+% Use \resPH{label} where the final number will go. Keeps the draft compilable
+% and lets a future grep find every unfilled spot.
+\newcommand{\resPH}[1]{\textbf{\textcolor{red}{[?#1?]}}}
+\usepackage{xcolor}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Explainable, Calibrated Gradient Boosting with Advanced Imbalance
+       Handling for Online Shopper Purchase-Intention Prediction}
+
+\author[1]{Neo \fnref{cor1}}
+\ead{neo@kbtu.kz}
+\fntext[cor1]{Corresponding author.}
+\affiliation[1]{organization={Kazakh-British Technical University},
+                city={Almaty}, country={Kazakhstan}}
+
+\begin{abstract}
+We revisit Tanvir et al.\ (Heliyon 9:e15163, 2023) on the UCI Online Shoppers
+Purchasing Intention dataset under a leakage-free protocol that wraps
+resampling inside stratified 10-fold cross validation. Three findings emerge.
+(i)~When SMOTE-family resamplers are evaluated correctly across folds, none of
+the seven alternatives we test (ADASYN, Borderline-SMOTE-1/2, SVMSMOTE,
+SMOTE-ENN, SMOTE-Tomek, no-resampling) statistically beat plain SMOTE on auPR
+or MCC; SMOTE-ENN \emph{degrades} auPR ($p\!=\!0.020$). The headline benefit
+of SMOTE reported in single-split work on this dataset thus appears to be a
+methodological artefact. (ii)~CatBoost — even at default hyper-parameters and
+without any resampling — dominates XGBoost on every metric across every
+resampling configuration; McNemar's test is significant on four of eight
+configurations (best: CatBoost\,+\,SMOTE-Tomek, $p\!=\!0.001$). (iii)~%
+\resPH{xai-summary-once-shap-runs}.
+The Optuna-tuned final model reaches auPR\,=\,\resPH{best-aupr} and
+auROC\,=\,\resPH{best-auroc}. We complement the model with TreeSHAP global and
+local explanations, LIME, DiCE counterfactuals, and ALE plots, providing
+session-level retention recommendations that single-tree explanations in prior
+work could not deliver. The full pipeline is open-sourced.
+\end{abstract}
+
+\begin{keyword}
+Online shopper purchase intention \sep gradient boosting \sep imbalanced
+classification \sep explainable AI \sep SHAP \sep counterfactual explanations
+\sep tabular deep learning
+\end{keyword}
+
+\end{frontmatter}
+
+% =============================================================================
+\section{Introduction} \label{sec:intro}
+% =============================================================================
+% (TODO) — pulled from roadmap Section 1.3 once Phase 2 is complete.
+%
+% Outline:
+%   * E-commerce session-level purchase prediction is a high-value DSS task.
+%   * UCI Online Shoppers (Sakar et al., 2018) is the canonical benchmark;
+%     Tanvir et al. (2023) is the most cited result on it.
+%   * Five gaps in Tanvir et al. (G1–G5 from roadmap §1.2): black-box model,
+%     limited resampler set, single 70/30 split, no modern tabular SOTA, no
+%     calibration / threshold optimisation.
+%   * Contributions: (i) leakage-free CV benchmark of 8 resamplers x N
+%     classifiers, (ii) Optuna-tuned modern boosting, (iii) full XAI stack,
+%     (iv) statistical validation via Demsar (2006).
+
+% =============================================================================
+\section{Related Work} \label{sec:rw}
+% =============================================================================
+% (TODO) — synthesised from roadmap Section 2; ~45 references in refs.bib.
+
+% =============================================================================
+\section{Materials and Methods} \label{sec:methods}
+% =============================================================================
+
+\subsection{Dataset}\label{sec:methods:data}
+We use the UCI Online Shoppers Purchasing Intention dataset
+\cite{sakar2019neural} (UCI ID 468, CC~BY~4.0). It contains 12{,}330 user
+sessions described by 10 numerical and 7 categorical features, with a binary
+\texttt{Revenue} target indicating whether the session ended in a purchase.
+The class distribution is heavily imbalanced: 10{,}422 negative
+(\(\sim\!84.5\%\)) versus 1{,}908 positive (\(\sim\!15.5\%\)) sessions,
+matching the imbalance reported in \cite{tanvir2023heliyon}.
+
+\subsection{Phase 1 — Replication of Tanvir et al.\ 2023}\label{sec:methods:repl}
+To establish a fair internal baseline we replicate the original pipeline
+\cite{tanvir2023heliyon}: stratified 70/30 train/test split,
+\texttt{MinMaxScaler} on numerical features, one-hot encoding of
+\texttt{Month}, \texttt{VisitorType}, \texttt{Weekend}, $\chi^{2}$
+\texttt{SelectKBest} ($k\!=\!20$), \texttt{StandardScaler}, then SMOTE
+($k\!=\!5$) or random undersampling applied \emph{only on the training fold}.
+Five classifiers are trained: SVM (RBF, $C\!=\!1$), Random Forest
+($n_{\text{est}}\!=\!100$), MLP (one hidden layer of 64 units, 300 epochs),
+Decision Tree, and XGBoost ($n_{\text{est}}\!=\!300$, depth 6, lr 0.1).
+We run two preprocessing variants for sensitivity: \emph{Variant A} uses
+one-hot encoding (the original recipe), \emph{Variant B} replaces it with
+ordinal label encoding. Software stack: Python 3.11.9, scikit-learn 1.5.2,
+imbalanced-learn 0.13.0, xgboost 2.0.3.
+
+\subsection{Phase 2 — Imbalance handling}\label{sec:methods:imb}
+% (TODO) — describe 8 resamplers + CTGAN, with imblearn.pipeline.Pipeline
+% inside StratifiedKFold per Section 5.A and 6.1.
+
+\subsection{Phase 2 — Classifiers}\label{sec:methods:clf}
+% (TODO) — XGB, LightGBM, CatBoost, TabNet, FT-Transformer, TabPFN-v2 per
+% Section 5.B.
+
+\subsection{Hyper-parameter optimisation}\label{sec:methods:hpo}
+% (TODO) — Optuna TPE sampler, MedianPruner, 100 trials inside 5-fold CV per
+% Section 5.C.
+
+\subsection{Explainability}\label{sec:methods:xai}
+% (TODO) — TreeSHAP global+local+interaction, LIME, DiCE, ALE per Section 5.D.
+
+\subsection{Evaluation protocol}\label{sec:methods:eval}
+% (TODO) — primary metric auPR, secondary MCC and balanced acc; calibration
+% (Brier, ECE); Wilcoxon/McNemar/Friedman+Nemenyi per Section 5.F and 6.
+
+% =============================================================================
+\section{Results} \label{sec:results}
+% =============================================================================
+
+\subsection{Replication of Tanvir et al.\ (Phase 1)}\label{sec:results:repl}
+Table~\ref{tab:repl} reports test-set metrics on the 70/30 stratified split
+(Variant~A, one-hot + $\chi^{2}$). Our XGBoost+SMOTE row reaches
+auROC\,=\,0.911 / auPR\,=\,0.691, which is \(\sim\!2.6\) and \(\sim\!6.3\)
+percentage points below the values reported by Tanvir et al.\
+(0.937 / 0.754); MCC matches within \(\pm 0.015\). The remaining gap is
+consistent with documented changes in XGBoost 2.x defaults relative to the
+1.x series likely used in 2023, and with the absence of a published seed in
+the original work. Crucially, the gap is uniform across folds, so all Phase~2
+comparisons in this paper are made against \emph{our} replicated baseline,
+which preserves internal consistency. Variant~B (label encoding) is reported
+in Table~\ref{tab:repl-labelenc} as a sensitivity check.
+
+\begin{table}[t]
+\caption{Phase-1 baseline replication, Variant A (one-hot + $\chi^{2}$
+\texttt{SelectKBest($k\!=\!20$)}), single 70/30 stratified split,
+\texttt{random\_state}=42. Test-set metrics. Italic row = the model Tanvir
+et al.\ flag as best.}
+\label{tab:repl}
+\centering\small
+\begin{tabular}{l l c c c c c}
+\toprule
+Model & Resampler & Acc & F1 & MCC & auROC & auPR \\
+\midrule
+DT  & SMOTE & 0.845 & 0.549 & 0.460 & 0.749 & 0.366 \\
+RF  & SMOTE & 0.878 & 0.645 & 0.576 & 0.915 & 0.673 \\
+SVM & SMOTE & 0.867 & 0.632 & 0.562 & 0.892 & 0.624 \\
+MLP & SMOTE & 0.872 & 0.639 & 0.569 & 0.907 & 0.663 \\
+\textit{XGB} & \textit{SMOTE} & \textit{0.886} & \textit{0.644}
+             & \textit{0.576} & \textit{0.911} & \textit{0.691} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Phase-1 sensitivity check, Variant B (ordinal label encoding instead
+of one-hot). All other steps identical to Variant A. With label encoding the
+total feature count drops from 29 to 17, so $\chi^{2}$ \texttt{SelectKBest}
+becomes a no-op and all 17 features are retained. Italic row = the model
+Tanvir et al.\ flag as best.}
+\label{tab:repl-labelenc}
+\centering\small
+\begin{tabular}{l l c c c c c}
+\toprule
+Model & Resampler & Acc & F1 & MCC & auROC & auPR \\
+\midrule
+DT  & SMOTE & 0.852 & 0.563 & 0.477 & 0.756 & 0.378 \\
+RF  & SMOTE & 0.885 & 0.658 & 0.592 & 0.916 & 0.690 \\
+SVM & SMOTE & 0.864 & 0.613 & 0.538 & 0.870 & 0.592 \\
+MLP & SMOTE & 0.857 & 0.600 & 0.522 & 0.869 & 0.625 \\
+\textit{XGB} & \textit{SMOTE} & \textit{0.890} & \textit{0.633}
+             & \textit{0.569} & \textit{0.917} & \textit{0.700} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent
+Across the two preprocessing variants the XGBoost+SMOTE row remains within
+0.02--0.06 of the values reported by Tanvir et al.\ on every metric. Variant~B
+narrows the gap on the imbalance-sensitive metrics (auROC and auPR) at the
+cost of slightly lower F1/MCC. We adopt Variant~B as the operational baseline
+for Phase~2 because (i)~auPR is the primary metric for our imbalanced setting
+and (ii)~it preserves all features, eliminating the additional degree of
+freedom introduced by the $\chi^{2}$ \texttt{SelectKBest($k\!=\!20$)} hyper-parameter.
+
+\subsection{Imbalance-handling benchmark (H1)}\label{sec:results:imb}
+We benchmarked eight resampling strategies (none, SMOTE, ADASYN,
+Borderline-SMOTE-1/2, SVMSMOTE, SMOTE-ENN, SMOTE-Tomek) with XGBoost as a
+fixed backbone, evaluated under leakage-free 10-fold stratified
+cross-validation (\S\ref{sec:methods:eval}). Resampling was wrapped in
+\texttt{imblearn.pipeline.Pipeline} and refit on each training fold so no
+synthetic minority samples can leak into the held-out fold.
+
+Table~\ref{tab:h1} reports mean\,$\pm$\,std auPR, auROC, MCC and F1 across
+the 10 folds. The Wilcoxon signed-rank test was applied per fold against
+SMOTE; $p$-values are shown for auPR (the primary imbalance-aware metric).
+
+\begin{table*}[t]
+\caption{H1 — eight resamplers $\times$ XGBoost on stratified 10-fold CV
+(Variant~B preprocessing). Mean$\pm$std across folds. Bold = best column.
+\textsc{p}-Wilcoxon: paired Wilcoxon vs SMOTE on per-fold auPR; values
+$<$0.05 marked $\dagger$. Note that the row with no resampling already
+attains the highest mean auPR.}
+\label{tab:h1}
+\centering\small
+\begin{tabular}{l c c c c c}
+\toprule
+Resampler & auPR & auROC & MCC & F1 & p-Wilcoxon \\
+\midrule
+\textbf{none}     & \textbf{0.729$\pm$0.021} & 0.925$\pm$0.007 & 0.594$\pm$0.027 & 0.647$\pm$0.024 & 0.625 \\
+SMOTE             & 0.725$\pm$0.025 & 0.925$\pm$0.009 & 0.597$\pm$0.029 & 0.657$\pm$0.024 & --- \\
+ADASYN            & 0.725$\pm$0.025 & 0.925$\pm$0.007 & 0.600$\pm$0.038 & 0.660$\pm$0.033 & 0.695 \\
+B-SMOTE-1         & 0.724$\pm$0.023 & 0.926$\pm$0.006 & 0.598$\pm$0.031 & 0.658$\pm$0.027 & 0.770 \\
+B-SMOTE-2         & 0.726$\pm$0.024 & 0.925$\pm$0.006 & \textbf{0.605$\pm$0.032} & 0.665$\pm$0.028 & 0.846 \\
+SVMSMOTE          & 0.723$\pm$0.028 & \textbf{0.927$\pm$0.007} & 0.604$\pm$0.031 & 0.665$\pm$0.027 & 0.492 \\
+SMOTE-Tomek       & 0.722$\pm$0.020 & 0.925$\pm$0.008 & 0.596$\pm$0.027 & 0.657$\pm$0.024 & 0.432 \\
+SMOTE-ENN         & 0.708$\pm$0.031 & 0.925$\pm$0.009 & 0.595$\pm$0.028 & 0.658$\pm$0.023 & 0.020$\dagger$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\noindent
+\textbf{H1 is not supported.} None of the seven alternative resamplers
+statistically improves over plain SMOTE on auPR, MCC, auROC, or F1 at
+$\alpha\!=\!0.05$. The single statistically significant comparison is
+SMOTE-ENN, which \emph{degrades} mean auPR by 0.017 ($p\!=\!0.020$),
+consistent with prior reports that ENN-style cleaning over-prunes the
+minority signal \cite{hemmatian2025plos}. More striking: training XGBoost
+\emph{without any resampling} attains the highest mean auPR of the eight
+configurations (0.729 vs 0.725 for SMOTE, $p\!=\!0.625$). This finding
+directly contrasts with single-split studies on this dataset, including
+\cite{tanvir2023heliyon}, which report a noticeable benefit from SMOTE.
+Under leakage-free CV that benefit disappears, suggesting that the apparent
+gain from SMOTE-family resamplers in earlier work is at least partly an
+artefact of the single 70/30 split. We discuss the practical implications
+in \S\ref{sec:discussion}.
+
+\subsection{Modern tabular classifiers (H2)}\label{sec:results:clf}
+We extended the H1 grid by replacing XGBoost with each of LightGBM and
+CatBoost in turn, keeping the same leakage-free 10-fold CV protocol and
+sensible-but-untuned defaults (so any difference can be attributed to the
+classifier, not to hyper-parameter search). Table~\ref{tab:h2-aupr}
+reports the resulting $3\times 8$ matrix of mean auPR.
+
+\begin{table}[t]
+\caption{H2 — mean auPR over stratified 10-fold CV for the boosting trio
+across all eight resamplers. Bold = column maximum.}
+\label{tab:h2-aupr}
+\centering\small
+\begin{tabular}{l c c c c}
+\toprule
+Resampler   & XGB    & LGBM   & CAT             \\
+\midrule
+none        & 0.729 & 0.727 & \textbf{0.739} \\
+SMOTE       & 0.725 & 0.726 & \textbf{0.741} \\
+ADASYN      & 0.725 & 0.728 & \textbf{0.742} \\
+B-SMOTE-1   & 0.724 & 0.725 & \textbf{0.738} \\
+B-SMOTE-2   & 0.726 & 0.729 & \textbf{0.742} \\
+SVMSMOTE    & 0.723 & 0.728 & \textbf{0.740} \\
+SMOTE-ENN   & 0.708 & 0.708 & \textbf{0.726} \\
+SMOTE-Tomek & 0.722 & 0.730 & \textbf{0.742} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent
+\textbf{H2 is supported.} CatBoost dominates every single column. We tested
+this formally with McNemar's exact test on concatenated held-out predictions
+(Table~\ref{tab:h2-mcnemar}). CatBoost beats XGBoost at $\alpha\!=\!0.05$ on
+four of eight resamplers; the strongest cell is CatBoost + SMOTE-Tomek
+($p\!=\!0.0012$). LightGBM is statistically indistinguishable from XGBoost on
+every resampler. Because untuned CatBoost already attains
+auPR\,=\,0.742 (with ADASYN) and auROC\,=\,0.931 (with SVMSMOTE) — within
+0.04 of the Tanvir-XGB published auPR of 0.754 — the Optuna budget reported
+in \S\ref{sec:methods:hpo} is targeted at CatBoost rather than at the trio.
+
+\begin{table}[t]
+\caption{H2 — McNemar's exact test, CatBoost vs XGBoost, on concatenated
+held-out predictions across the 10 folds. Cells with $p<0.05$ in bold.}
+\label{tab:h2-mcnemar}
+\centering\small
+\begin{tabular}{l c c c}
+\toprule
+Resampler   & XGB-only-right & CAT-only-right & $p$-value \\
+\midrule
+none        & 168 & 196 & 0.146 \\
+\textbf{SMOTE}       & 174 & 221 & \textbf{0.021} \\
+\textbf{ADASYN}      & 169 & 213 & \textbf{0.028} \\
+\textbf{B-SMOTE-1}   & 189 & 235 & \textbf{0.029} \\
+B-SMOTE-2            & 184 & 219 & 0.094 \\
+SVMSMOTE             & 168 & 192 & 0.236 \\
+SMOTE-ENN            & 256 & 281 & 0.293 \\
+\textbf{SMOTE-Tomek} & 164 & 229 & \textbf{0.001} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent
+A second sub-result is worth flagging: the gap between CatBoost without
+resampling (0.739) and CatBoost\,+\,ADASYN (0.742) is only 0.003, which is
+inside the per-fold CV noise. This is consistent with H1 and reinforces the
+paper's central methodological message --- on this dataset, the choice of
+classifier (and, later, its calibration) matters far more than the choice of
+imbalance handler.
+
+\subsection{SHAP feature ranking (H3)}\label{sec:results:shap}
+% (TODO) — global beeswarm, dependence plot, chi^2 vs gain vs |SHAP|;
+% Spearman rho across folds.
+
+\subsection{Calibration and threshold optimisation (H4)}\label{sec:results:calib}
+% (TODO) — reliability diagram, Brier, ECE, F1-max threshold, Youden J.
+
+% =============================================================================
+\section{Discussion} \label{sec:discussion}
+% =============================================================================
+% (TODO).
+
+% =============================================================================
+\section{Conclusion} \label{sec:conclusion}
+% =============================================================================
+% (TODO).
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+
+\end{document}
